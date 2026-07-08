@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyber Agent</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Courier New', monospace;
+  background: #0a0e14;
+  color: #b3b1ad;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  background: #14191f;
+  padding: 12px 20px;
+  border-bottom: 1px solid #2d3a4a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.header h1 { color: #ffa759; font-size: 16px; letter-spacing: 1px; }
+.status { font-size: 11px; color: #6c7a89; }
+.status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.dot.green { background: #7eca9c; }
+.dot.yellow { background: #e6b450; }
+#chat {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.message {
+  max-width: 85%;
+  padding: 12px 16px;
+  border-radius: 6px;
+  line-height: 1.5;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.user { background: #1a2332; align-self: flex-end; border: 1px solid #2d4a7a; }
+.assistant { background: #141b24; align-self: flex-start; border: 1px solid #2d3a4a; }
+.assistant h2, .assistant h3 { color: #ffa759; margin: 8px 0 4px; }
+.assistant h2:first-child { margin-top: 0; }
+.assistant code {
+  background: #1a1f2a; padding: 1px 5px; border-radius: 3px; font-size: 12px; color: #d4bf8f;
+}
+.assistant pre {
+  background: #0d1117; padding: 10px; border-radius: 4px; overflow-x: auto; margin: 6px 0;
+  border: 1px solid #2d3a4a;
+}
+.assistant pre code { background: none; padding: 0; }
+.assistant .warning { color: #e6b450; }
+.assistant .error { color: #ff6b6b; }
+.assistant blockquote {
+  border-left: 3px solid #2d4a7a; padding-left: 10px; margin: 6px 0; color: #8899aa;
+}
+.assistant ul, .assistant ol { padding-left: 20px; margin: 4px 0; }
+.assistant li { margin: 2px 0; }
+.assistant hr { border: none; border-top: 1px solid #2d3a4a; margin: 10px 0; }
+.file-badge {
+  display: inline-block; background: #1a2332; border: 1px solid #2d4a7a;
+  padding: 3px 8px; border-radius: 4px; font-size: 11px; margin: 2px; color: #7eca9c;
+}
+.auth-notice {
+  background: #1a2332; border: 1px solid #e6b450; padding: 12px; border-radius: 6px;
+  margin: 8px 0; font-size: 12px; color: #e6b450;
+}
+.auth-notice input {
+  background: #0d1117; border: 1px solid #2d3a4a; color: #b3b1ad; padding: 6px 10px;
+  border-radius: 4px; width: 300px; font-family: inherit; font-size: 12px;
+}
+.auth-notice button {
+  background: #2d4a7a; border: none; color: #b3b1ad; padding: 6px 14px;
+  border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px;
+}
+.auth-notice button:hover { background: #3a5f9a; }
+.input-area {
+  background: #14191f; border-top: 1px solid #2d3a4a; padding: 12px 20px;
+}
+.input-row { display: flex; gap: 8px; align-items: flex-end; }
+#file-label {
+  background: #1a2332; border: 1px solid #2d3a4a; padding: 8px 12px;
+  border-radius: 4px; cursor: pointer; font-size: 18px; color: #6c7a89;
+}
+#file-label:hover { background: #2d3a4a; }
+#file-input { display: none; }
+#message-input {
+  flex: 1; background: #0d1117; border: 1px solid #2d3a4a; color: #b3b1ad;
+  padding: 10px 14px; border-radius: 4px; font-family: inherit; font-size: 13px;
+  resize: none; min-height: 40px; max-height: 120px;
+}
+#message-input:focus { outline: none; border-color: #2d4a7a; }
+#send-btn {
+  background: #2d4a7a; border: none; color: #b3b1ad; padding: 10px 18px;
+  border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: bold;
+}
+#send-btn:hover { background: #3a5f9a; }
+#send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.file-list { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.file-tag {
+  background: #1a2332; border: 1px solid #2d4a7a; padding: 2px 8px; border-radius: 4px;
+  font-size: 11px; color: #7eca9c; display: flex; align-items: center; gap: 6px;
+}
+.file-tag .remove { cursor: pointer; color: #ff6b6b; font-weight: bold; }
+.typing { color: #6c7a89; font-style: italic; font-size: 12px; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>◈ CYBER AGENT</h1>
+  <div class="status"><span class="dot green" id="status-dot"></span><span id="status-text">Ready</span></div>
+</div>
+<div id="chat"></div>
+<div class="input-area">
+  <div class="file-list" id="file-list"></div>
+  <div class="input-row">
+    <label id="file-label" title="Attach files">📎</label>
+    <input type="file" id="file-input" multiple>
+    <textarea id="message-input" placeholder="Ask anything... (or /auth 10.0.0.0/24)" rows="1"></textarea>
+    <button id="send-btn">SEND</button>
+  </div>
+</div>
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('message-input');
+const sendBtn = document.getElementById('send-btn');
+const fileInput = document.getElementById('file-input');
+const fileList = document.getElementById('file-list');
+let attachedFiles = [];
+
+function addMessage(text, role, files=[]) {
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+  if (files.length) {
+    const badges = files.map(f =>
+      `<span class="file-badge">📄 ${f.original_name || f.name || 'file'}</span>`
+    ).join('');
+    div.innerHTML = badges + '\n' + text;
+  } else {
+    div.innerHTML = text;
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function renderMarkdown(text) {
+  let html = text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+    .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
+    .replace(/^---$/gm, '<hr>')
+    .replace(/\n/g, '<br>');
+  return html;
+}
+
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typing-indicator';
+  div.textContent = '⚡ Processing...';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typing-indicator');
+  if (el) el.remove();
+}
+
+function updateFileList() {
+  fileList.innerHTML = attachedFiles.map((f, i) =>
+    `<span class="file-tag">📄 ${f.name} <span class="remove" data-i="${i}">✕</span></span>`
+  ).join('');
+  document.querySelectorAll('.file-tag .remove').forEach(el => {
+    el.addEventListener('click', () => {
+      attachedFiles.splice(parseInt(el.dataset.i), 1);
+      updateFileList();
+    });
+  });
+}
+
+fileInput.addEventListener('change', () => {
+  for (const f of fileInput.files) {
+    if (!attachedFiles.find(x => x.name === f.name)) {
+      attachedFiles.push(f);
+    }
+  }
+  updateFileList();
+  fileInput.value = '';
+});
+
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+
+async function send() {
+  const msg = input.value.trim();
+  if (!msg && !attachedFiles.length) return;
+  const files = [...attachedFiles];
+  addMessage(msg || '(files attached)', 'user', files);
+  input.value = '';
+  attachedFiles = [];
+  updateFileList();
+  sendBtn.disabled = true;
+  showTyping();
+
+  const formData = new FormData();
+  formData.append('message', msg);
+  for (const f of files) { formData.append('files', f); }
+
+  try {
+    const res = await fetch('/chat', { method: 'POST', body: formData });
+    const data = await res.json();
+    hideTyping();
+    addMessage(renderMarkdown(data.response), 'assistant', data.files || []);
+    if (data.needs_auth) {
+      const authDiv = document.createElement('div');
+      authDiv.className = 'message assistant';
+      authDiv.innerHTML = `<div class="auth-notice">
+        ⚠️ This request may require authorization.<br>
+        <input type="text" id="auth-scope" placeholder="e.g. 10.0.0.0/24 or my-test-server.com">
+        <button onclick="authorize()">Authorize</button>
+      </div>`;
+      chat.appendChild(authDiv);
+      chat.scrollTop = chat.scrollHeight;
+    }
+  } catch (e) {
+    hideTyping();
+    addMessage(`Error: ${e.message}`, 'assistant');
+  }
+  sendBtn.disabled = false;
+}
+
+async function authorize() {
+  const scope = document.getElementById('auth-scope').value.trim();
+  if (!scope) return;
+  await fetch('/authorize', { method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: new URLSearchParams({scope})
+  });
+  document.querySelector('.auth-notice').innerHTML = '✅ Authorized: ' + scope;
+}
+
+sendBtn.addEventListener('click', send);
+</script>
+</body>
+</html>
